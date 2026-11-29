@@ -3,6 +3,8 @@ import { InputArgs, InputReturnValue, Inputs } from '../../convex/aiTown/inputs'
 import { api } from '../../convex/_generated/api';
 import { Id } from '../../convex/_generated/dataModel';
 
+const INPUT_TIMEOUT_MS = 30_000;
+
 export async function waitForInput(convex: ConvexReactClient, inputId: Id<'inputs'>) {
   const watch = convex.watchQuery(api.aiTown.main.inputStatus, { inputId });
   let result = watch.localQueryResult();
@@ -12,14 +14,19 @@ export async function waitForInput(convex: ConvexReactClient, inputId: Id<'input
     let dispose: undefined | (() => void);
     try {
       await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          reject(new Error('世界引擎响应超时，请刷新页面或稍后再试。'));
+        }, INPUT_TIMEOUT_MS);
         dispose = watch.onUpdate(() => {
           try {
             result = watch.localQueryResult();
           } catch (e: any) {
+            clearTimeout(timeout);
             reject(e);
             return;
           }
           if (result !== undefined && result !== null) {
+            clearTimeout(timeout);
             resolve();
           }
         });

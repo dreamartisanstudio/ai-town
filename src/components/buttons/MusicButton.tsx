@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import volumeImg from '../../../assets/volume.svg';
 import { sound } from '@pixi/sound';
+import { toast } from 'react-toastify';
 import Button from './Button';
 import { useQuery } from 'convex/react';
 import { api } from '../../../convex/_generated/api';
@@ -19,10 +20,19 @@ export default function MusicButton() {
   const flipSwitch = async () => {
     if (isPlaying) {
       sound.stop('background');
-    } else {
-      await sound.play('background');
+      setPlaying(false);
+      return;
     }
-    setPlaying(!isPlaying);
+    if (!musicUrl || !sound.exists('background')) {
+      toast.error('音乐还没有加载好，请稍后再试。');
+      return;
+    }
+    try {
+      await sound.play('background');
+      setPlaying(true);
+    } catch (e: any) {
+      toast.error(`音乐播放失败：${e?.message ?? e}`);
+    }
   };
 
   const handleKeyPress = useCallback(

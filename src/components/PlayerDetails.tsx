@@ -6,6 +6,7 @@ import closeImg from '../../assets/close.svg';
 import { SelectElement } from './Player';
 import { Messages } from './Messages';
 import { toastOnError } from '../toasts';
+import { toast } from 'react-toastify';
 import { useSendInput } from '../hooks/sendInput';
 import { Player } from '../../convex/aiTown/player';
 import { GameId } from '../../convex/aiTown/ids';
@@ -29,6 +30,17 @@ export default function PlayerDetails({
   onClose?: () => void;
 }) {
   const humanTokenIdentifier = useQuery(api.world.userStatus, { worldId });
+  const worldStatus = useQuery(api.world.defaultWorldStatus);
+
+  // A frozen (developer-stopped) world has no running engine, so conversation
+  // inputs are queued and never handled. Fail fast with an explanation.
+  const ensureWorldRunning = () => {
+    if (worldStatus?.status === 'stoppedByDeveloper') {
+      toast.error('世界已暂停（冻结中），暂时无法对话，请先点击「解冻」。');
+      return false;
+    }
+    return true;
+  };
 
   const players = [...game.world.players.values()];
   const humanPlayer = players.find((p) => p.human === humanTokenIdentifier);
@@ -97,14 +109,14 @@ export default function PlayerDetails({
     humanStatus?.kind === 'participating';
 
   const onStartConversation = async () => {
-    if (!humanPlayer || !playerId) {
+    if (!humanPlayer || !playerId || !ensureWorldRunning()) {
       return;
     }
     console.log(`Starting conversation`);
     await toastOnError(startConversation({ playerId: humanPlayer.id, invitee: playerId }));
   };
   const onAcceptInvite = async () => {
-    if (!humanPlayer || !humanConversation || !playerId) {
+    if (!humanPlayer || !humanConversation || !playerId || !ensureWorldRunning()) {
       return;
     }
     await toastOnError(
@@ -115,7 +127,7 @@ export default function PlayerDetails({
     );
   };
   const onRejectInvite = async () => {
-    if (!humanPlayer || !humanConversation) {
+    if (!humanPlayer || !humanConversation || !ensureWorldRunning()) {
       return;
     }
     await toastOnError(
@@ -126,7 +138,7 @@ export default function PlayerDetails({
     );
   };
   const onLeaveConversation = async () => {
-    if (!humanPlayer || !inConversationWithMe || !humanConversation) {
+    if (!humanPlayer || !inConversationWithMe || !humanConversation || !ensureWorldRunning()) {
       return;
     }
     await toastOnError(

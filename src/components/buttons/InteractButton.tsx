@@ -45,16 +45,25 @@ export default function InteractButton() {
   );
 
   const joinOrLeaveGame = () => {
+    if (worldStatus?.status === 'stoppedByDeveloper') {
+      // The engine is stopped while frozen, so queued inputs never run. Say so
+      // instead of leaving the click looking dead.
+      toast.error('世界已暂停（冻结中），暂时无法互动，请先点击「解冻」。');
+      return;
+    }
     if (
       !worldId ||
       // || !isAuthenticated
       game === undefined
     ) {
+      toast.error('小镇还在加载，请稍后再试。');
       return;
     }
     if (isPlaying) {
       console.log(`Leaving game for player ${userPlayerId}`);
-      void leave({ worldId });
+      leave({ worldId }).catch((e: any) => {
+        toast.error(e instanceof ConvexError ? e.data : e?.message ?? String(e));
+      });
     } else {
       console.log(`Joining game`);
       void joinInput(worldId);

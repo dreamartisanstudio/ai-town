@@ -1,6 +1,6 @@
 import Game from './components/Game.tsx';
 
-import { ToastContainer } from 'react-toastify';
+import { ToastContainer, toast } from 'react-toastify';
 import starImg from '../assets/star.svg';
 import helpImg from '../assets/help.svg';
 // import { UserButton } from '@clerk/clerk-react';
@@ -8,6 +8,8 @@ import helpImg from '../assets/help.svg';
 // import LoginButton from './components/buttons/LoginButton.tsx';
 import { useEffect, useState } from 'react';
 import ReactModal from 'react-modal';
+import { useMutation, useQuery } from 'convex/react';
+import { api } from '../convex/_generated/api';
 import MusicButton from './components/buttons/MusicButton.tsx';
 import Button from './components/buttons/Button.tsx';
 import InteractButton from './components/buttons/InteractButton.tsx';
@@ -17,6 +19,15 @@ import AppMenu from './components/AppMenu.tsx';
 
 export default function Home() {
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const worldStatus = useQuery(api.world.defaultWorldStatus);
+  const resumeWorld = useMutation(api.testing.resume);
+  const worldFrozen = worldStatus?.status === 'stoppedByDeveloper';
+
+  const handleResume = () => {
+    resumeWorld().catch((e: unknown) => {
+      toast.error(`解冻失败：${e instanceof Error ? e.message : String(e)}`);
+    });
+  };
 
   // iOS/Android browser chrome and the on-screen keyboard change the usable
   // height without resizing the layout viewport; mirror the visual viewport
@@ -74,6 +85,23 @@ export default function Home() {
           </p>
         </div>
       </ReactModal>
+      {worldFrozen && (
+        <div
+          role="status"
+          className="fixed left-1/2 top-3 z-[70] flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-lg border-2 border-[#181425] bg-[#8a2b2b] px-4 py-2 text-white shadow-solid"
+        >
+          <span className="text-sm sm:text-base">
+            世界已暂停（冻结中），互动与对话暂时没有反应。
+          </span>
+          <button
+            type="button"
+            className="shrink-0 rounded bg-[#fec742] px-3 py-1 text-sm font-bold text-[#181425] cursor-pointer"
+            onClick={handleResume}
+          >
+            解冻
+          </button>
+        </div>
+      )}
       {/*<div className="p-3 absolute top-0 right-0 z-10 text-2xl">
         <Authenticated>
           <UserButton afterSignOutUrl="/ai-town" />

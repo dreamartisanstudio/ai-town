@@ -91,7 +91,7 @@ export default function Home() {
           className="fixed left-1/2 top-3 z-[70] flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-lg border-2 border-[#181425] bg-[#8a2b2b] px-4 py-2 text-white shadow-solid"
         >
           <span className="text-sm sm:text-base">
-            世界已暂停（冻结中），互动与对话暂时没有反应。
+            世界已暂停（冻结中），点击地图移动、互动与对话暂时没有反应。
           </span>
           <button
             type="button"

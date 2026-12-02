@@ -10,6 +10,7 @@ import { useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api.js';
 import { useSendInput } from '../hooks/sendInput.ts';
 import { toastOnError } from '../toasts.ts';
+import { toast } from 'react-toastify';
 import { DebugPath } from './DebugPath.tsx';
 import { PositionIndicator } from './PositionIndicator.tsx';
 import { SHOW_DEBUG_UI } from './Game.tsx';
@@ -33,6 +34,7 @@ export const PixiGame = (props: {
     (p) => p.human === humanTokenIdentifier,
   )?.id;
 
+  const worldStatus = useQuery(api.world.defaultWorldStatus);
   const moveTo = useSendInput(props.engineId, 'moveTo');
 
   // Interaction for clicking/tapping on the world to navigate. Tracks the
@@ -79,6 +81,10 @@ export const PixiGame = (props: {
       return;
     }
     if (!humanPlayerId) {
+      return;
+    }
+    if (worldStatus?.status === 'stoppedByDeveloper') {
+      toast.error('世界已暂停（冻结中），暂时无法移动，请先点击顶部「解冻」。');
       return;
     }
     const viewport = viewportRef.current;

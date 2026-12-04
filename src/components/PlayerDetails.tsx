@@ -11,6 +11,7 @@ import { useSendInput } from '../hooks/sendInput';
 import { Player } from '../../convex/aiTown/player';
 import { GameId } from '../../convex/aiTown/ids';
 import { ServerGame } from '../hooks/serverGame';
+import { resolveSelectedPlayerId } from './playerSelection';
 
 export default function PlayerDetails({
   worldId,
@@ -45,13 +46,14 @@ export default function PlayerDetails({
   const players = [...game.world.players.values()];
   const humanPlayer = players.find((p) => p.human === humanTokenIdentifier);
   const humanConversation = humanPlayer ? game.world.playerConversation(humanPlayer) : undefined;
-  // Always select the other player if we're in a conversation with them.
-  if (humanPlayer && humanConversation) {
-    const otherPlayerIds = [...humanConversation.participants.keys()].filter(
-      (p) => p !== humanPlayer.id,
-    );
-    playerId = otherPlayerIds[0];
-  }
+  // An explicit tap on a character always wins. Only fall back to the
+  // conversation partner when nothing is selected, so an incoming invite still
+  // surfaces its accept/reject controls without swallowing later taps (DRE-253).
+  const conversationPartnerIds =
+    humanPlayer && humanConversation
+      ? [...humanConversation.participants.keys()].filter((p) => p !== humanPlayer.id)
+      : [];
+  playerId = resolveSelectedPlayerId(playerId, humanPlayer?.id, conversationPartnerIds);
 
   const player = playerId && game.world.players.get(playerId);
   const playerConversation = player && game.world.playerConversation(player);
@@ -85,7 +87,10 @@ export default function PlayerDetails({
     return null;
   }
   const isMe = humanPlayer && player.id === humanPlayer.id;
-  const canInvite = !isMe && !playerConversation && humanPlayer && !humanConversation;
+  // Starting a conversation is allowed with any free character, even if the
+  // human is currently in another one: onStartConversation ends the old
+  // conversation first so switching A → B → C always works.
+  const canInvite = !isMe && !playerConversation && humanPlayer;
   const sameConversation =
     !isMe &&
     humanPlayer &&
@@ -112,8 +117,20 @@ export default function PlayerDetails({
     if (!humanPlayer || !playerId || !ensureWorldRunning()) {
       return;
     }
+    const invitee = playerId;
     console.log(`Starting conversation`);
-    await toastOnError(startConversation({ playerId: humanPlayer.id, invitee: playerId }));
+    // Conversation.start rejects when either participant is already in a
+    // conversation, and a pending invite counts. End ours first so tapping a
+    // new character always starts a fresh conversation with them.
+    if (humanConversation && !sameConversation) {
+      await toastOnError(
+        leaveConversation({
+          playerId: humanPlayer.id,
+          conversationId: humanConversation.id,
+        }),
+      );
+    }
+    await toastOnError(startConversation({ playerId: humanPlayer.id, invitee }));
   };
   const onAcceptInvite = async () => {
     if (!humanPlayer || !humanConversation || !playerId || !ensureWorldRunning()) {

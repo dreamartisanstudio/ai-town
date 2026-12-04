@@ -85,7 +85,7 @@ export default function Game() {
     return null;
   }
 
-  const panelTitle = inConversation ? '对话中' : selectedPlayerId ? '角色详情' : '消息';
+  const panelTitle = selectedPlayerId ? '角色详情' : inConversation ? '对话中' : '消息';
   return (
     <>
       {SHOW_DEBUG_UI && <DebugTimeManager timeManager={timeManager} width={200} height={100} />}

@@ -45,8 +45,11 @@ export default function PlayerDetails({
   const players = [...game.world.players.values()];
   const humanPlayer = players.find((p) => p.human === humanTokenIdentifier);
   const humanConversation = humanPlayer ? game.world.playerConversation(humanPlayer) : undefined;
-  // Always select the other player if we're in a conversation with them.
-  if (humanPlayer && humanConversation) {
+  // An explicit tap on a character always wins, so players can switch who they
+  // are looking at mid-conversation. Only fall back to our conversation partner
+  // when nothing (or our own avatar) was selected, e.g. when the panel opens
+  // because the engine pushed us an invite.
+  if (humanPlayer && humanConversation && (!playerId || playerId === humanPlayer.id)) {
     const otherPlayerIds = [...humanConversation.participants.keys()].filter(
       (p) => p !== humanPlayer.id,
     );
@@ -55,6 +58,21 @@ export default function PlayerDetails({
 
   const player = playerId && game.world.players.get(playerId);
   const playerConversation = player && game.world.playerConversation(player);
+
+  // Whether the character currently shown is the one we're already talking to.
+  const isConversationPartner = !!(
+    humanPlayer &&
+    humanConversation &&
+    player &&
+    humanConversation.participants.has(player.id)
+  );
+  const otherPartnerId =
+    humanPlayer && humanConversation
+      ? [...humanConversation.participants.keys()].find((p) => p !== humanPlayer.id)
+      : undefined;
+  const otherPartnerName = otherPartnerId
+    ? game.playerDescriptions.get(otherPartnerId)?.name
+    : undefined;
 
   const previousConversation = useQuery(
     api.world.previousConversation,
@@ -85,7 +103,11 @@ export default function PlayerDetails({
     return null;
   }
   const isMe = humanPlayer && player.id === humanPlayer.id;
-  const canInvite = !isMe && !playerConversation && humanPlayer && !humanConversation;
+  // We can invite anyone we're not already in a conversation with. If we're
+  // currently talking to someone else, starting a new conversation ends it
+  // first (see onStartConversation).
+  const canInvite = !isMe && !playerConversation && !!humanPlayer;
+  const endsOtherConversation = canInvite && !!humanConversation;
   const sameConversation =
     !isMe &&
     humanPlayer &&
@@ -111,6 +133,16 @@ export default function PlayerDetails({
   const onStartConversation = async () => {
     if (!humanPlayer || !playerId || !ensureWorldRunning()) {
       return;
+    }
+    // A player can only be in one conversation at a time, so switching targets
+    // means ending the current one before inviting the new character.
+    if (humanConversation && !isConversationPartner) {
+      await toastOnError(
+        leaveConversation({
+          playerId: humanPlayer.id,
+          conversationId: humanConversation.id,
+        }),
+      );
     }
     console.log(`Starting conversation`);
     await toastOnError(startConversation({ playerId: humanPlayer.id, invitee: playerId }));
@@ -184,6 +216,16 @@ export default function PlayerDetails({
             <span>开始对话</span>
           </div>
         </a>
+      )}
+      {endsOtherConversation && otherPartnerName && (
+        <div className="mt-2 text-center text-sm sm:text-base text-brown-300">
+          将结束与「{otherPartnerName}」的当前对话
+        </div>
+      )}
+      {!isMe && playerConversation && !isConversationPartner && (
+        <div className="box mt-6 text-center text-sm sm:text-base">
+          该角色正在与其他角色对话，暂时无法邀请。
+        </div>
       )}
       {waitingForAccept && (
         <a className="mt-6 button text-white shadow-solid text-xl cursor-pointer pointer-events-auto opacity-50">

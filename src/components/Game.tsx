@@ -60,6 +60,12 @@ export default function Game() {
       ? [...game.world.players.values()].find((p) => p.human === humanTokenIdentifier)
       : undefined;
   const inConversation = !!(humanPlayer && game && game.world.playerConversation(humanPlayer));
+  const selectedInConversation = !!(
+    selectedPlayerId &&
+    humanPlayer &&
+    game &&
+    game.world.playerConversation(humanPlayer)?.participants.has(selectedPlayerId)
+  );
 
   useEffect(() => {
     if (selectedPlayerId || inConversation) {
@@ -85,7 +91,13 @@ export default function Game() {
     return null;
   }
 
-  const panelTitle = inConversation ? '对话中' : selectedPlayerId ? '角色详情' : '消息';
+  const panelTitle = selectedPlayerId
+    ? selectedInConversation
+      ? '对话中'
+      : '角色详情'
+    : inConversation
+      ? '对话中'
+      : '消息';
   return (
     <>
       {SHOW_DEBUG_UI && <DebugTimeManager timeManager={timeManager} width={200} height={100} />}

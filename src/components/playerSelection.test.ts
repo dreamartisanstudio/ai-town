@@ -1,5 +1,5 @@
 import { GameId } from '../../convex/aiTown/ids';
-import { resolveSelectedPlayerId } from './playerSelection';
+import { inviteAvailability, resolveSelectedPlayerId } from './playerSelection';
 
 const player = (id: string) => id as GameId<'players'>;
 const me = player('p:me');
@@ -18,5 +18,52 @@ describe('resolveSelectedPlayerId', () => {
   it('returns undefined when there is nothing to select', () => {
     expect(resolveSelectedPlayerId(undefined, me, [])).toBeUndefined();
     expect(resolveSelectedPlayerId(undefined, undefined, [alice])).toBeUndefined();
+  });
+});
+
+describe('inviteAvailability', () => {
+  const noHumans = () => false;
+  const allHumans = () => true;
+
+  it('allows inviting a free character', () => {
+    expect(
+      inviteAvailability({ isMe: false, sameConversation: false, partnerIds: [], isHumanPlayer: noHumans }),
+    ).toEqual({ canInvite: true, reason: null });
+  });
+
+  it('allows inviting a character busy talking to other NPCs', () => {
+    expect(
+      inviteAvailability({
+        isMe: false,
+        sameConversation: false,
+        partnerIds: [bob],
+        isHumanPlayer: noHumans,
+      }),
+    ).toEqual({ canInvite: true, reason: null });
+  });
+
+  it('never invites yourself or the current conversation partner', () => {
+    expect(
+      inviteAvailability({ isMe: true, sameConversation: false, partnerIds: [], isHumanPlayer: noHumans }),
+    ).toEqual({ canInvite: false, reason: 'self' });
+    expect(
+      inviteAvailability({
+        isMe: false,
+        sameConversation: true,
+        partnerIds: [alice],
+        isHumanPlayer: noHumans,
+      }),
+    ).toEqual({ canInvite: false, reason: 'same-conversation' });
+  });
+
+  it('does not interrupt a conversation with another human', () => {
+    expect(
+      inviteAvailability({
+        isMe: false,
+        sameConversation: false,
+        partnerIds: [alice],
+        isHumanPlayer: allHumans,
+      }),
+    ).toEqual({ canInvite: false, reason: 'human-partner' });
   });
 });

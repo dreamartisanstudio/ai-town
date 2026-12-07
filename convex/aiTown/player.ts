@@ -129,6 +129,11 @@ export class Player {
           );
           pathfinding.destination = route.newDestination;
         }
+        // Re-arm the timeout whenever we successfully (re)compute a route. A
+        // collision-driven detour on an otherwise long trip would otherwise
+        // keep counting against the original click's deadline and could stop
+        // the player mid-journey.
+        pathfinding.started = now;
         pathfinding.state = { kind: 'moving', path: route.path };
       }
     }

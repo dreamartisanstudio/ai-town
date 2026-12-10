@@ -8,8 +8,14 @@ export const MAX_STEP = 10 * 60 * 1000;
 export const TICK = 16;
 export const STEP_INTERVAL = 1000;
 
-export const PATHFINDING_TIMEOUT = 60 * 1000;
-export const PATHFINDING_BACKOFF = 1000;
+// Give long routes enough time to finish. At movementSpeed (0.75 tiles/s) a
+// 60s budget only covers ~45 tiles, so a click across the map (up to ~80 tiles
+// on the 64x48 map) would hit the timeout and stop halfway. 180s covers the
+// full diagonal plus detours.
+export const PATHFINDING_TIMEOUT = 180 * 1000;
+// Recover from transient collisions quickly so rerouting doesn't look like a
+// freeze.
+export const PATHFINDING_BACKOFF = 500;
 export const CONVERSATION_DISTANCE = 1.3;
 export const MIDPOINT_THRESHOLD = 4;
 export const TYPING_TIMEOUT = 15 * 1000;

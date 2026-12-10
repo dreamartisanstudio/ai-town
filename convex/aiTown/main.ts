@@ -103,9 +103,19 @@ export const runStep = internalAction({
       let now = Date.now();
       const deadline = now + args.maxDuration;
       while (now < deadline) {
-        await game.runStep(ctx, now);
-        const sleepUntil = Math.min(now + game.stepDuration, deadline);
-        await sleep(sleepUntil - now);
+        const stepStart = Date.now();
+        await game.runStep(ctx, stepStart);
+        // Pace the next step relative to the start of this one. Sleeping a full
+        // stepDuration after the work completed (as the naive `now`-based
+        // version did) made every step longer than stepDuration by however long
+        // the simulation and persistence took. That drift accumulates, the
+        // simulated clock falls behind real time, and clients--which replay a
+        // fixed buffer behind the engine--starve and stutter.
+        const sleepUntil = Math.min(stepStart + game.stepDuration, deadline);
+        const remaining = sleepUntil - Date.now();
+        if (remaining > 0) {
+          await sleep(remaining);
+        }
         now = Date.now();
       }
       await ctx.scheduler.runAfter(0, internal.aiTown.main.runStep, {

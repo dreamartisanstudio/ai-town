@@ -16,3 +16,33 @@ export function resolveSelectedPlayerId(
   }
   return conversationPartnerIds[0];
 }
+
+export type InviteBlockReason = 'self' | 'same-conversation' | 'human-partner';
+
+// Inviting used to require the target to be completely free. Production NPCs
+// are almost always in autonomous NPC-to-NPC conversations, so clicking them
+// showed a profile with no action and felt broken (DRE-253). A target chatting
+// with other NPCs is now invitable: the invite ends that conversation first.
+// A chat with another human is never interrupted.
+export function inviteAvailability({
+  isMe,
+  sameConversation,
+  partnerIds,
+  isHumanPlayer,
+}: {
+  isMe: boolean;
+  sameConversation: boolean;
+  partnerIds: GameId<'players'>[];
+  isHumanPlayer: (id: GameId<'players'>) => boolean;
+}): { canInvite: boolean; reason: InviteBlockReason | null } {
+  if (isMe) {
+    return { canInvite: false, reason: 'self' };
+  }
+  if (sameConversation) {
+    return { canInvite: false, reason: 'same-conversation' };
+  }
+  if (partnerIds.some((id) => isHumanPlayer(id))) {
+    return { canInvite: false, reason: 'human-partner' };
+  }
+  return { canInvite: true, reason: null };
+}

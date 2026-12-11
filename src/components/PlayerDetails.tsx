@@ -11,7 +11,7 @@ import { useSendInput } from '../hooks/sendInput';
 import { Player } from '../../convex/aiTown/player';
 import { GameId } from '../../convex/aiTown/ids';
 import { ServerGame } from '../hooks/serverGame';
-import { resolveSelectedPlayerId } from './playerSelection';
+import { inviteAvailability, resolveSelectedPlayerId } from './playerSelection';
 
 export default function PlayerDetails({
   worldId,
@@ -87,16 +87,27 @@ export default function PlayerDetails({
     return null;
   }
   const isMe = humanPlayer && player.id === humanPlayer.id;
-  // Starting a conversation is allowed with any free character, even if the
-  // human is currently in another one: onStartConversation ends the old
-  // conversation first so switching A → B → C always works.
-  const canInvite = !isMe && !playerConversation && humanPlayer;
   const sameConversation =
     !isMe &&
     humanPlayer &&
     humanConversation &&
     playerConversation &&
     humanConversation.id === playerConversation.id;
+  // NPCs are usually busy with their own conversations, so "free" is a bad
+  // gate for inviting: a busy NPC is invitable and the invite ends that
+  // conversation first. Only a chat with another human is left alone.
+  const playerConversationPartnerIds =
+    playerConversation && player
+      ? [...playerConversation.participants.keys()].filter((id) => id !== player.id)
+      : [];
+  const invite = inviteAvailability({
+    isMe: !!isMe,
+    sameConversation: !!sameConversation,
+    partnerIds: playerConversationPartnerIds,
+    isHumanPlayer: (id) => !!game.world.players.get(id)?.human,
+  });
+  const canInvite = !!(humanPlayer && invite.canInvite);
+  const targetBusyWithNpc = canInvite && !!playerConversation;
 
   const humanStatus =
     humanPlayer && humanConversation && humanConversation.participants.get(humanPlayer.id)?.status;
@@ -127,6 +138,17 @@ export default function PlayerDetails({
         leaveConversation({
           playerId: humanPlayer.id,
           conversationId: humanConversation.id,
+        }),
+      );
+    }
+    // The invitee may be busy talking to another NPC. End that conversation
+    // too (never another human's: inviteAvailability blocks those) so clicking
+    // any character can start a conversation instead of silently doing nothing.
+    if (playerConversation && !sameConversation) {
+      await toastOnError(
+        leaveConversation({
+          playerId: invitee,
+          conversationId: playerConversation.id,
         }),
       );
     }
@@ -190,17 +212,29 @@ export default function PlayerDetails({
         </a>
       </div>
       {canInvite && (
-        <a
-          className={
-            'mt-6 button text-white shadow-solid text-xl cursor-pointer pointer-events-auto' +
-            pendingSuffix('startConversation')
-          }
-          onClick={onStartConversation}
-        >
-          <div className="h-full bg-clay-700 text-center">
-            <span>开始对话</span>
-          </div>
-        </a>
+        <>
+          <a
+            className={
+              'mt-6 button text-white shadow-solid text-xl cursor-pointer pointer-events-auto' +
+              pendingSuffix('startConversation')
+            }
+            onClick={onStartConversation}
+          >
+            <div className="h-full bg-clay-700 text-center">
+              <span>开始对话</span>
+            </div>
+          </a>
+          {targetBusyWithNpc && (
+            <p className="mt-2 text-sm text-center opacity-80">
+              对方正在和其他角色交谈，开始对话会先结束那段对话。
+            </p>
+          )}
+        </>
+      )}
+      {humanPlayer && invite.reason === 'human-partner' && (
+        <p className="mt-4 text-sm text-center opacity-80">
+          对方正在和其他玩家交谈，暂时无法邀请。
+        </p>
       )}
       {waitingForAccept && (
         <a className="mt-6 button text-white shadow-solid text-xl cursor-pointer pointer-events-auto opacity-50">
